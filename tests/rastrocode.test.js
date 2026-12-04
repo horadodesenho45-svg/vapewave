@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-process.env.PARADISE_API_KEY = 'test-paradise-key';
+process.env.HORIZON_API_KEY = 'test-horizon-key';
+delete process.env.HORIZON_BASE_URL;
 process.env.RASTROCODE_API_KEY = 'test-rastrocode-key';
 process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'test-redis-token';
@@ -17,6 +18,7 @@ let gatewayPaidAt;
 let rastroResponse;
 let rastroRequests;
 let transactionRequests;
+let horizonRequests;
 
 function response(data, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(data) };
@@ -40,12 +42,19 @@ global.fetch = async (url, options) => {
     }
     throw new Error(`Unexpected Redis command: ${command}`);
   }
-  if (url.endsWith('/api/v1/transaction.php')) {
+  if (url.endsWith('/api/v1/transactions') && options.method === 'POST') {
     transactionRequests += 1;
-    return response({ data: { qr_code: 'test-pix' } });
+    horizonRequests.push({ url, options });
+    return response({
+      id: 'horizon-transaction-id',
+      status: 'PENDING',
+      amountCents: 19980,
+      pix: { code: 'test-pix', qrCodeDataUrl: 'data:image/png;base64,test-qr' }
+    });
   }
-  if (url.includes('/api/v1/query.php')) {
-    return response({ status: gatewayStatus, paid_at: gatewayPaidAt });
+  if (url.includes('/api/v1/transactions?externalRef=')) {
+    horizonRequests.push({ url, options });
+    return response({ data: [{ id: 'horizon-transaction-id', status: gatewayStatus, paidAt: gatewayPaidAt }] });
   }
   if (url === 'https://app.rastrocode.site/api/v1/orders') {
     rastroRequests.push({ headers: options.headers, body: JSON.parse(options.body) });
@@ -61,6 +70,7 @@ function reset() {
   rastroResponse = response({ success: true }, 201);
   rastroRequests = [];
   transactionRequests = 0;
+  horizonRequests = [];
 }
 
 function order(reference = 'test-order') {
@@ -70,6 +80,7 @@ function order(reference = 'test-order') {
     reference,
     track_purchase: true,
     customer: { name: 'Cliente teste', email: 'cliente@example.test', phone: '(11) 99999-9999', document: '123.456.789-01' },
+    tracking: { utm_source: 'facebook', utm_campaign: 'spring' },
     delivery_address: { street: 'Rua teste', number: '1', complement: '', neighborhood: 'Centro', city: 'São Paulo', state: 'SP', zipcode: '01001000' },
     meta: { quantidade: 2, sabores: [{ nome: 'Sabor A', quantidade: 1 }, { nome: 'Sabor B', quantidade: 1 }] }
   };
@@ -95,12 +106,46 @@ async function status(reference = 'test-order') {
 
 test('sends an approved principal order once with the required data', async () => {
   reset();
-  assert.equal((await create(order())).statusCode, 200);
+  const created = await create(order());
+  assert.equal(created.statusCode, 200);
+  assert.equal(created.body.qr_code, 'test-pix');
+  assert.equal(created.body.qr_code_base64, 'data:image/png;base64,test-qr');
+  assert.equal(created.body.transaction_id, 'horizon-transaction-id');
+  assert.equal(created.body.status, 'pending');
+  const createRequest = horizonRequests[0];
+  assert.equal(createRequest.url, 'https://app.horizonpags.com/api/v1/transactions');
+  assert.equal(createRequest.options.headers['x-api-key'], 'test-horizon-key');
+  assert.match(createRequest.options.headers['Idempotency-Key'], /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.deepEqual(JSON.parse(createRequest.options.body), {
+    amountCents: 19980,
+    description: 'Produto teste',
+    externalRef: 'test-order',
+    customer: {
+      name: 'Cliente teste',
+      email: 'cliente@example.test',
+      phone: '11999999999',
+      document: '12345678901'
+    },
+    address: {
+      street: 'Rua teste',
+      number: '1',
+      complement: '',
+      neighborhood: 'Centro',
+      city: 'São Paulo',
+      state: 'SP',
+      zipcode: '01001000'
+    },
+    utm: { source: 'facebook', campaign: 'spring' }
+  });
   await status();
+  assert.match(horizonRequests[1].url, /\/api\/v1\/transactions\?externalRef=test-order$/);
+  assert.equal(horizonRequests[1].options.headers['x-api-key'], 'test-horizon-key');
   assert.equal(rastroRequests.length, 0);
 
-  gatewayStatus = 'approved';
-  assert.equal((await status()).body.rastrocode.sent, true);
+  gatewayStatus = 'PAID';
+  const paidStatus = await status();
+  assert.equal(paidStatus.body.status, 'approved');
+  assert.equal(paidStatus.body.rastrocode.sent, true);
   assert.equal((await status()).body.rastrocode.duplicate, true);
   assert.equal(rastroRequests.length, 1);
   const sent = rastroRequests[0];
@@ -121,6 +166,11 @@ test('sends an approved principal order once with the required data', async () =
 test('rejects invalid CEP and CPF before creating the Pix', async () => {
   reset();
   const input = order();
+  input.amount = 99;
+  assert.equal((await create(input)).statusCode, 400);
+  input.amount = 19980.5;
+  assert.equal((await create(input)).statusCode, 400);
+  input.amount = 19980;
   input.delivery_address.zipcode = '123';
   assert.equal((await create(input)).statusCode, 400);
   input.delivery_address.zipcode = '01001000';
@@ -132,7 +182,7 @@ test('rejects invalid CEP and CPF before creating the Pix', async () => {
 test('retries failed sends and does not send an untracked upsell', async () => {
   reset();
   await create(order());
-  gatewayStatus = 'approved';
+  gatewayStatus = 'PAID';
   rastroResponse = response({ success: false }, 503);
   assert.equal((await status()).body.rastrocode.sent, false);
   rastroResponse = response({ error: { code: 'INVALID_ORDER' } });
@@ -147,7 +197,7 @@ test('retries failed sends and does not send an untracked upsell', async () => {
 test('prevents concurrent duplicates and falls back to the detection time', async () => {
   reset();
   await create(order());
-  gatewayStatus = 'approved';
+  gatewayStatus = 'PAID';
   gatewayPaidAt = undefined;
   const before = Date.now();
   const results = await Promise.all([status(), status()]);

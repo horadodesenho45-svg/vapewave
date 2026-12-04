@@ -14,14 +14,14 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const apiKey = process.env.PARADISE_API_KEY || process.env.PARADISE_SECRET_KEY;
-    const baseUrl = process.env.PARADISE_BASE_URL || 'https://oferta-processamento.org.ua';
+    const apiKey = process.env.HORIZON_API_KEY;
+    const baseUrl = (process.env.HORIZON_BASE_URL || 'https://app.horizonpags.com').replace(/\/+$/, '');
     const reference = String(req.query.reference || '');
 
     if (!apiKey) {
       return res.status(500).json({
         ok: false,
-        error: 'PARADISE_API_KEY não configurada. Defina a variável no painel do Vercel.'
+        error: 'HORIZON_API_KEY não configurada. Defina a variável no painel do Vercel.'
       });
     }
 
@@ -29,11 +29,11 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'Parâmetro reference obrigatório.' });
     }
 
-    const response = await fetch(`${baseUrl}/api/v1/query.php?action=list_transactions&external_id=${encodeURIComponent(reference)}`, {
+    const response = await fetch(`${baseUrl}/api/v1/transactions?externalRef=${encodeURIComponent(reference)}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': apiKey
+        'x-api-key': apiKey
       }
     });
 
@@ -47,19 +47,28 @@ module.exports = async function handler(req, res) {
     }
 
     if (!response.ok) {
-      const message = (data && (data.message || data.error || data.details)) || 'Erro ao consultar a transação PIX.';
+      const error = data && data.error;
+      const message = (data && data.message) ||
+        (typeof error === 'string' ? error : error && error.message) ||
+        (data && data.details) ||
+        'Erro ao consultar a transação PIX.';
       return res.status(response.status || 500).json({ ok: false, error: String(message), raw: data });
     }
 
-    const payload = Array.isArray(data) ? data[0] : data;
-    const status = (payload && (payload.status || payload.transaction_status || payload.state)) || 'pending';
+    const payload = data && Array.isArray(data.data) ? data.data[0] : Array.isArray(data) ? data[0] : data;
+    if (!payload) {
+      return res.status(404).json({ ok: false, error: 'Transação PIX não encontrada.' });
+    }
+
+    const gatewayStatus = String(payload.status || 'PENDING').toUpperCase();
+    const status = gatewayStatus === 'PAID' ? 'approved' : gatewayStatus.toLowerCase();
     let metaPurchase = null;
     let rastrocode = null;
 
     if (status === 'approved') {
       if (!reference.startsWith('VAPEWAVE-UPSELL-')) {
         try {
-          rastrocode = await sendApprovedRastroOrder(reference, payload && payload.paid_at);
+          rastrocode = await sendApprovedRastroOrder(reference, payload.paidAt);
           if (rastrocode && rastrocode.skipped) {
             console.error('Pedido aprovado não enviado à RastroCode:', rastrocode.reason);
           }
@@ -91,7 +100,7 @@ module.exports = async function handler(req, res) {
       reference,
       meta_purchase: metaPurchase,
       rastrocode,
-      transaction: payload || null
+      transaction: payload
     });
   } catch (error) {
     return res.status(500).json({
