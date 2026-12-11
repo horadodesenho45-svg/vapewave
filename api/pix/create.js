@@ -1,14 +1,15 @@
 const { savePurchaseOrder, removePendingPurchaseOrder } = require('../_lib/purchase-store');
+const { randomUUID } = require('crypto');
 
 function getUtm(body, tracking) {
   const sourceUtm = body.utm && typeof body.utm === 'object' ? body.utm : {};
   const utm = {};
   const fields = {
-    utm_source: tracking.utm_source || tracking.source || sourceUtm.utm_source || sourceUtm.source,
-    utm_medium: tracking.utm_medium || tracking.medium || sourceUtm.utm_medium || sourceUtm.medium,
-    utm_campaign: tracking.utm_campaign || tracking.campaign || sourceUtm.utm_campaign || sourceUtm.campaign,
-    utm_content: tracking.utm_content || tracking.content || sourceUtm.utm_content || sourceUtm.content,
-    utm_term: tracking.utm_term || tracking.term || sourceUtm.utm_term || sourceUtm.term,
+    source: tracking.utm_source || tracking.source || sourceUtm.utm_source || sourceUtm.source,
+    medium: tracking.utm_medium || tracking.medium || sourceUtm.utm_medium || sourceUtm.medium,
+    campaign: tracking.utm_campaign || tracking.campaign || sourceUtm.utm_campaign || sourceUtm.campaign,
+    content: tracking.utm_content || tracking.content || sourceUtm.utm_content || sourceUtm.content,
+    term: tracking.utm_term || tracking.term || sourceUtm.utm_term || sourceUtm.term,
     src: tracking.src || sourceUtm.src,
     sck: tracking.sck || sourceUtm.sck
   };
@@ -37,13 +38,12 @@ module.exports = async function handler(req, res) {
   let purchaseReference = '';
 
   try {
-    const apiKey = process.env.PARADISE_API_KEY;
-    const baseUrl = (process.env.PARADISE_BASE_URL || 'https://oferta-processamento.org.ua').replace(/\/+$/, '');
+    const apiKey = process.env.HORIZON_API_KEY;
 
     if (!apiKey) {
       return res.status(500).json({
         ok: false,
-        error: 'PARADISE_API_KEY não configurada. Defina a variável no painel do Vercel.'
+        error: 'HORIZON_API_KEY não configurada. Defina a variável no painel do Vercel.'
       });
     }
 
@@ -73,11 +73,9 @@ module.exports = async function handler(req, res) {
     };
 
     const payload = {
-      amount,
+      amountCents: amount,
       description,
-      reference,
-      productHash: 'prod_799aedac431932fa',
-      source: 'api_externa',
+      externalRef: reference,
       customer: apiCustomer
     };
     const deliveryAddress = body.delivery_address;
@@ -93,7 +91,7 @@ module.exports = async function handler(req, res) {
       };
     }
     const utm = getUtm(body, tracking);
-    if (Object.keys(utm).length) payload.tracking = utm;
+    if (Object.keys(utm).length) payload.utm = utm;
 
     trackPurchase = body.track_purchase === true;
     if (trackPurchase) {
@@ -124,11 +122,12 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    const response = await fetch(`${baseUrl}/api/v1/transaction`, {
+    const response = await fetch('https://app.horizonpags.com/api/v1/transactions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': apiKey
+        'x-api-key': apiKey,
+        'Idempotency-Key': randomUUID()
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000)
@@ -160,15 +159,16 @@ module.exports = async function handler(req, res) {
     }
 
     const responseData = data && data.data ? data.data : data;
-    const qrCode = responseData && responseData.qr_code;
-    const qrBase64 = responseData && responseData.qr_code_base64;
+    const pix = responseData && responseData.pix;
+    const qrCode = pix && pix.code;
+    const qrBase64 = pix && pix.qrCodeDataUrl;
     const responseStatus = String((responseData && responseData.status) || 'pending').toLowerCase();
-    const status = responseStatus === 'success' ? 'pending' : responseStatus;
+    const status = responseStatus;
 
     if (typeof qrCode !== 'string' || !qrCode.trim()) {
       return res.status(502).json({
         ok: false,
-        error: 'A Paradise não retornou o código PIX da transação.',
+        error: 'A Horizon Pags não retornou o código PIX da transação.',
         raw: data
       });
     }
@@ -177,7 +177,7 @@ module.exports = async function handler(req, res) {
       ok: true,
       status,
       reference,
-      transaction_id: responseData && (responseData.transaction_id || responseData.id),
+      transaction_id: responseData && responseData.id,
       qr_code: qrCode,
       qr_code_base64: qrBase64 || '',
       amount,

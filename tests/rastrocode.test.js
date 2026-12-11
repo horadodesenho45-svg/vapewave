@@ -1,8 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-process.env.PARADISE_API_KEY = 'test-paradise-key';
-delete process.env.PARADISE_BASE_URL;
+process.env.HORIZON_API_KEY = 'test-horizon-key';
 process.env.RASTROCODE_API_KEY = 'test-rastrocode-key';
 process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'test-redis-token';
@@ -18,7 +17,7 @@ let gatewayPaidAt;
 let rastroResponse;
 let rastroRequests;
 let transactionRequests;
-let paradiseRequests;
+let horizonRequests;
 
 function response(data, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(data) };
@@ -42,26 +41,25 @@ global.fetch = async (url, options) => {
     }
     throw new Error(`Unexpected Redis command: ${command}`);
   }
-  if (url.endsWith('/api/v1/transaction') && options.method === 'POST') {
+  if (url === 'https://app.horizonpags.com/api/v1/transactions' && options.method === 'POST') {
     transactionRequests += 1;
-    paradiseRequests.push({ url, options });
+    horizonRequests.push({ url, options });
     return response({
       id: 'test-reference',
-      transaction_id: 238,
-      status: 'success',
-      amount: 19980,
-      qr_code: 'test-pix',
-      qr_code_base64: 'data:image/png;base64,test-qr'
+      externalRef: 'test-order',
+      status: 'PENDING',
+      amountCents: 19980,
+      pix: { code: 'test-pix', qrCodeDataUrl: 'data:image/png;base64,test-qr' }
     });
   }
-  if (url.includes('/api/v1/query?')) {
-    paradiseRequests.push({ url, options });
-    return response([{
+  if (url.startsWith('https://app.horizonpags.com/api/v1/transactions?')) {
+    horizonRequests.push({ url, options });
+    return response({ data: [{
       id: 238,
-      external_id: 'test-order',
+      externalRef: 'test-order',
       status: gatewayStatus,
-      updated_at: gatewayPaidAt
-    }]);
+      paidAt: gatewayPaidAt
+    }] });
   }
   if (url === 'https://app.rastrocode.site/api/v1/orders') {
     rastroRequests.push({ headers: options.headers, body: JSON.parse(options.body) });
@@ -72,12 +70,12 @@ global.fetch = async (url, options) => {
 
 function reset() {
   redis.clear();
-  gatewayStatus = 'pending';
+  gatewayStatus = 'PENDING';
   gatewayPaidAt = '2026-11-16T13:30:00Z';
   rastroResponse = response({ success: true }, 201);
   rastroRequests = [];
   transactionRequests = 0;
-  paradiseRequests = [];
+  horizonRequests = [];
 }
 
 function order(reference = 'test-order') {
@@ -125,17 +123,16 @@ test('sends an approved principal order once with the required data', async () =
   assert.equal(created.statusCode, 200);
   assert.equal(created.body.qr_code, 'test-pix');
   assert.equal(created.body.qr_code_base64, 'data:image/png;base64,test-qr');
-  assert.equal(created.body.transaction_id, 238);
+  assert.equal(created.body.transaction_id, 'test-reference');
   assert.equal(created.body.status, 'pending');
-  const createRequest = paradiseRequests[0];
-  assert.equal(createRequest.url, 'https://oferta-processamento.org.ua/api/v1/transaction');
-  assert.equal(createRequest.options.headers['X-API-Key'], 'test-paradise-key');
+  const createRequest = horizonRequests[0];
+  assert.equal(createRequest.url, 'https://app.horizonpags.com/api/v1/transactions');
+  assert.equal(createRequest.options.headers['x-api-key'], 'test-horizon-key');
+  assert.match(createRequest.options.headers['Idempotency-Key'], /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   assert.deepEqual(JSON.parse(createRequest.options.body), {
-    amount: 19980,
+    amountCents: 19980,
     description: 'Produto teste',
-    reference: 'test-order',
-    productHash: 'prod_799aedac431932fa',
-    source: 'api_externa',
+    externalRef: 'test-order',
     customer: {
       name: 'Cliente teste',
       email: 'cliente@example.test',
@@ -151,24 +148,30 @@ test('sends an approved principal order once with the required data', async () =
       state: 'SP',
       zipcode: '01001000'
     },
-    tracking: {
-      utm_source: 'facebook',
-      utm_medium: 'cpc',
-      utm_campaign: 'spring',
-      utm_content: 'video',
-      utm_term: 'promo',
+    utm: {
+      source: 'facebook',
+      medium: 'cpc',
+      campaign: 'spring',
+      content: 'video',
+      term: 'promo',
       src: 'ad-source',
       sck: 'click-id'
     }
   });
   await status();
-  assert.equal(paradiseRequests[1].url, 'https://oferta-processamento.org.ua/api/v1/query?action=list_transactions&external_id=test-order');
-  assert.equal(paradiseRequests[1].options.headers['X-API-Key'], 'test-paradise-key');
+  assert.equal(horizonRequests[1].url, 'https://app.horizonpags.com/api/v1/transactions?externalRef=test-order');
+  assert.equal(horizonRequests[1].options.headers['x-api-key'], 'test-horizon-key');
   assert.equal(rastroRequests.length, 0);
 
-  gatewayStatus = 'approved';
+  gatewayStatus = 'APPROVED';
+  const nonPaidStatus = await status();
+  assert.equal(nonPaidStatus.body.status, 'approved');
+  assert.equal(nonPaidStatus.body.rastrocode, null);
+  assert.equal(rastroRequests.length, 0);
+
+  gatewayStatus = 'PAID';
   const paidStatus = await status();
-  assert.equal(paidStatus.body.status, 'approved');
+  assert.equal(paidStatus.body.status, 'paid');
   assert.equal(paidStatus.body.rastrocode.sent, true);
   assert.equal((await status()).body.rastrocode.duplicate, true);
   assert.equal(rastroRequests.length, 1);
@@ -206,7 +209,7 @@ test('rejects invalid CEP and CPF before creating the Pix', async () => {
 test('retries failed sends and does not send an untracked upsell', async () => {
   reset();
   await create(order());
-  gatewayStatus = 'approved';
+  gatewayStatus = 'PAID';
   rastroResponse = response({ success: false }, 503);
   assert.equal((await status()).body.rastrocode.sent, false);
   rastroResponse = response({ error: { code: 'INVALID_ORDER' } });
@@ -231,7 +234,7 @@ test('prevents concurrent duplicates and falls back to the detection time', asyn
   assert.ok(paidAt >= before && paidAt <= Date.now());
 });
 
-test('creates Pix with only the Paradise API key configured', async () => {
+test('creates Pix with only the Horizon API key configured', async () => {
   reset();
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -239,6 +242,7 @@ test('creates Pix with only the Paradise API key configured', async () => {
   delete process.env.META_ACCESS_TOKEN;
   delete process.env.META_PIXEL_ID;
 
+  process.env.HORIZON_API_KEY = 'test-horizon-key';
   const created = await create(order());
   assert.equal(created.statusCode, 200);
   assert.equal(created.body.ok, true);

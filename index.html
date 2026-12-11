@@ -1699,7 +1699,7 @@
 							const statusResponse = await fetch('/api/pix/status?reference=' + encodeURIComponent(payload.reference));
 							const statusDados = await statusResponse.json();
 							const status = (statusDados && statusDados.status) || 'pending';
-							if (status === 'approved') {
+							if (status === 'paid') {
 								if (statusDados.rastrocode && statusDados.rastrocode.skipped) {
 									console.error('Pedido aprovado não enviado à RastroCode:', statusDados.rastrocode.reason);
 								}
@@ -1716,7 +1716,7 @@
 									console.error('Purchase aprovado sem envio à Meta:', statusDados.meta_purchase.reason);
 								}
 								clearInterval(polling);
-								window.location.href = 'entrega.html?status=approved&reference=' + encodeURIComponent(payload.reference);
+								window.location.href = 'entrega.html?status=paid&reference=' + encodeURIComponent(payload.reference);
 							}
 						} catch (error) {
 							console.warn('Polling Pix falhou', error);
