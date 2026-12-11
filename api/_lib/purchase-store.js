@@ -8,7 +8,7 @@ function getRedisConfig() {
   const token = process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
   if (!url || !token) {
-    throw new Error('Configure as variáveis REST URL e token de escrita da Upstash no Vercel.');
+    return null;
   }
 
   if (!/^https:\/\//i.test(url)) {
@@ -20,6 +20,7 @@ function getRedisConfig() {
 
 async function redisCommand(command) {
   const config = getRedisConfig();
+  if (!config) return null;
   const response = await fetch(config.url, {
     method: 'POST',
     headers: {
@@ -126,6 +127,9 @@ function buildRastroOrder({ reference, amount, description, customer, address, q
 }
 
 async function savePurchaseOrder({ reference, amount, description, customer, tracking, eventSourceUrl, address, quantity, flavors, request }) {
+  if (!getRedisConfig()) {
+    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
+  }
   const key = getOrderKey(reference);
   const rastroOrder = address || process.env.RASTROCODE_API_KEY
     ? buildRastroOrder({ reference, amount, description, customer, address, quantity, flavors })
@@ -168,6 +172,9 @@ async function savePurchaseOrder({ reference, amount, description, customer, tra
 async function sendApprovedRastroOrder(reference, paidAt) {
   if (!process.env.RASTROCODE_API_KEY) {
     return { sent: false, skipped: true, reason: 'RASTROCODE_API_KEY não configurada.' };
+  }
+  if (!getRedisConfig()) {
+    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
   }
 
   const key = getOrderKey(reference);
@@ -230,11 +237,15 @@ async function sendApprovedRastroOrder(reference, paidAt) {
 }
 
 async function removePendingPurchaseOrder(reference) {
+  if (!getRedisConfig()) return;
   const key = getOrderKey(reference);
   await redisCommand(['DEL', `${key}:order`]);
 }
 
 async function sendApprovedPurchase(reference) {
+  if (!getRedisConfig()) {
+    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
+  }
   const key = getOrderKey(reference);
   const serializedRecord = await redisCommand(['GET', `${key}:order`]);
   if (!serializedRecord) return null;

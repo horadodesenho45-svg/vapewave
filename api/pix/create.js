@@ -130,7 +130,8 @@ module.exports = async function handler(req, res) {
         'Content-Type': 'application/json',
         'X-API-Key': apiKey
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000)
     });
 
     const rawText = await response.text();

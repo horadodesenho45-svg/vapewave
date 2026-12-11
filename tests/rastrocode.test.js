@@ -230,3 +230,17 @@ test('prevents concurrent duplicates and falls back to the detection time', asyn
   const paidAt = Date.parse(rastroRequests[0].body.paid_at);
   assert.ok(paidAt >= before && paidAt <= Date.now());
 });
+
+test('creates Pix with only the Paradise API key configured', async () => {
+  reset();
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  delete process.env.RASTROCODE_API_KEY;
+  delete process.env.META_ACCESS_TOKEN;
+  delete process.env.META_PIXEL_ID;
+
+  const created = await create(order());
+  assert.equal(created.statusCode, 200);
+  assert.equal(created.body.ok, true);
+  assert.equal(created.body.qr_code, 'test-pix');
+});
