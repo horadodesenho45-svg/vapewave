@@ -1,23 +1,14 @@
-const crypto = require('crypto');
 const { savePurchaseOrder, removePendingPurchaseOrder } = require('../_lib/purchase-store');
-
-function getIdempotencyKey(reference) {
-  const bytes = crypto.createHash('sha256').update(reference).digest().subarray(0, 16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x50;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 function getUtm(body, tracking) {
   const sourceUtm = body.utm && typeof body.utm === 'object' ? body.utm : {};
   const utm = {};
   const fields = {
-    source: tracking.utm_source || tracking.source || sourceUtm.source,
-    medium: tracking.utm_medium || tracking.medium || sourceUtm.medium,
-    campaign: tracking.utm_campaign || tracking.campaign || sourceUtm.campaign,
-    content: tracking.utm_content || tracking.content || sourceUtm.content,
-    term: tracking.utm_term || tracking.term || sourceUtm.term,
+    utm_source: tracking.utm_source || tracking.source || sourceUtm.utm_source || sourceUtm.source,
+    utm_medium: tracking.utm_medium || tracking.medium || sourceUtm.utm_medium || sourceUtm.medium,
+    utm_campaign: tracking.utm_campaign || tracking.campaign || sourceUtm.utm_campaign || sourceUtm.campaign,
+    utm_content: tracking.utm_content || tracking.content || sourceUtm.utm_content || sourceUtm.content,
+    utm_term: tracking.utm_term || tracking.term || sourceUtm.utm_term || sourceUtm.term,
     src: tracking.src || sourceUtm.src,
     sck: tracking.sck || sourceUtm.sck
   };
@@ -27,12 +18,6 @@ function getUtm(body, tracking) {
   });
 
   return utm;
-}
-
-function getClientIp(request) {
-  const forwardedFor = request.headers['x-forwarded-for'];
-  if (forwardedFor) return String(forwardedFor).split(',')[0].trim();
-  return request.socket && request.socket.remoteAddress ? request.socket.remoteAddress : '';
 }
 
 module.exports = async function handler(req, res) {
@@ -52,13 +37,13 @@ module.exports = async function handler(req, res) {
   let purchaseReference = '';
 
   try {
-    const apiKey = process.env.HORIZON_API_KEY;
-    const baseUrl = (process.env.HORIZON_BASE_URL || 'https://app.horizonpags.com').replace(/\/+$/, '');
+    const apiKey = process.env.PARADISE_API_KEY;
+    const baseUrl = (process.env.PARADISE_BASE_URL || 'https://oferta-processamento.org.ua').replace(/\/+$/, '');
 
     if (!apiKey) {
       return res.status(500).json({
         ok: false,
-        error: 'HORIZON_API_KEY não configurada. Defina a variável no painel do Vercel.'
+        error: 'PARADISE_API_KEY não configurada. Defina a variável no painel do Vercel.'
       });
     }
 
@@ -86,13 +71,13 @@ module.exports = async function handler(req, res) {
       phone: String(customer.phone).replace(/\D/g, ''),
       document: String(customer.document).replace(/\D/g, '')
     };
-    const clientIp = getClientIp(req);
-    if (clientIp) apiCustomer.ip = clientIp;
 
     const payload = {
-      amountCents: amount,
+      amount,
       description,
-      externalRef: reference,
+      reference,
+      productHash: 'prod_799aedac431932fa',
+      source: 'api_externa',
       customer: apiCustomer
     };
     const deliveryAddress = body.delivery_address;
@@ -108,7 +93,7 @@ module.exports = async function handler(req, res) {
       };
     }
     const utm = getUtm(body, tracking);
-    if (Object.keys(utm).length) payload.utm = utm;
+    if (Object.keys(utm).length) payload.tracking = utm;
 
     trackPurchase = body.track_purchase === true;
     if (trackPurchase) {
@@ -139,12 +124,11 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    const response = await fetch(`${baseUrl}/api/v1/transactions`, {
+    const response = await fetch(`${baseUrl}/api/v1/transaction`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'Idempotency-Key': getIdempotencyKey(reference)
+        'X-API-Key': apiKey
       },
       body: JSON.stringify(payload)
     });
@@ -175,15 +159,15 @@ module.exports = async function handler(req, res) {
     }
 
     const responseData = data && data.data ? data.data : data;
-    const pix = responseData && responseData.pix;
-    const qrCode = pix && pix.code;
-    const qrBase64 = pix && pix.qrCodeDataUrl;
-    const status = String((responseData && responseData.status) || 'PENDING').toLowerCase();
+    const qrCode = responseData && responseData.qr_code;
+    const qrBase64 = responseData && responseData.qr_code_base64;
+    const responseStatus = String((responseData && responseData.status) || 'pending').toLowerCase();
+    const status = responseStatus === 'success' ? 'pending' : responseStatus;
 
     if (typeof qrCode !== 'string' || !qrCode.trim()) {
       return res.status(502).json({
         ok: false,
-        error: 'A Horizon não retornou o código PIX da transação.',
+        error: 'A Paradise não retornou o código PIX da transação.',
         raw: data
       });
     }
@@ -192,11 +176,11 @@ module.exports = async function handler(req, res) {
       ok: true,
       status,
       reference,
-      transaction_id: responseData && responseData.id,
-      qr_code: qrCode || '',
+      transaction_id: responseData && (responseData.transaction_id || responseData.id),
+      qr_code: qrCode,
       qr_code_base64: qrBase64 || '',
       amount,
-      expires_at: responseData && responseData.expiresAt,
+      expires_at: responseData && responseData.expires_at,
       raw: data
     });
   } catch (error) {

@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-process.env.HORIZON_API_KEY = 'test-horizon-key';
-delete process.env.HORIZON_BASE_URL;
+process.env.PARADISE_API_KEY = 'test-paradise-key';
+delete process.env.PARADISE_BASE_URL;
 process.env.RASTROCODE_API_KEY = 'test-rastrocode-key';
 process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
 process.env.UPSTASH_REDIS_REST_TOKEN = 'test-redis-token';
@@ -18,7 +18,7 @@ let gatewayPaidAt;
 let rastroResponse;
 let rastroRequests;
 let transactionRequests;
-let horizonRequests;
+let paradiseRequests;
 
 function response(data, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(data) };
@@ -42,19 +42,26 @@ global.fetch = async (url, options) => {
     }
     throw new Error(`Unexpected Redis command: ${command}`);
   }
-  if (url.endsWith('/api/v1/transactions') && options.method === 'POST') {
+  if (url.endsWith('/api/v1/transaction') && options.method === 'POST') {
     transactionRequests += 1;
-    horizonRequests.push({ url, options });
+    paradiseRequests.push({ url, options });
     return response({
-      id: 'horizon-transaction-id',
-      status: 'PENDING',
-      amountCents: 19980,
-      pix: { code: 'test-pix', qrCodeDataUrl: 'data:image/png;base64,test-qr' }
+      id: 'test-reference',
+      transaction_id: 238,
+      status: 'success',
+      amount: 19980,
+      qr_code: 'test-pix',
+      qr_code_base64: 'data:image/png;base64,test-qr'
     });
   }
-  if (url.includes('/api/v1/transactions?externalRef=')) {
-    horizonRequests.push({ url, options });
-    return response({ data: [{ id: 'horizon-transaction-id', status: gatewayStatus, paidAt: gatewayPaidAt }] });
+  if (url.includes('/api/v1/query?')) {
+    paradiseRequests.push({ url, options });
+    return response([{
+      id: 238,
+      external_id: 'test-order',
+      status: gatewayStatus,
+      updated_at: gatewayPaidAt
+    }]);
   }
   if (url === 'https://app.rastrocode.site/api/v1/orders') {
     rastroRequests.push({ headers: options.headers, body: JSON.parse(options.body) });
@@ -70,7 +77,7 @@ function reset() {
   rastroResponse = response({ success: true }, 201);
   rastroRequests = [];
   transactionRequests = 0;
-  horizonRequests = [];
+  paradiseRequests = [];
 }
 
 function order(reference = 'test-order') {
@@ -80,7 +87,15 @@ function order(reference = 'test-order') {
     reference,
     track_purchase: true,
     customer: { name: 'Cliente teste', email: 'cliente@example.test', phone: '(11) 99999-9999', document: '123.456.789-01' },
-    tracking: { utm_source: 'facebook', utm_campaign: 'spring' },
+    tracking: {
+      utm_source: 'facebook',
+      utm_medium: 'cpc',
+      utm_campaign: 'spring',
+      utm_content: 'video',
+      utm_term: 'promo',
+      src: 'ad-source',
+      sck: 'click-id'
+    },
     delivery_address: { street: 'Rua teste', number: '1', complement: '', neighborhood: 'Centro', city: 'São Paulo', state: 'SP', zipcode: '01001000' },
     meta: { quantidade: 2, sabores: [{ nome: 'Sabor A', quantidade: 1 }, { nome: 'Sabor B', quantidade: 1 }] }
   };
@@ -110,16 +125,17 @@ test('sends an approved principal order once with the required data', async () =
   assert.equal(created.statusCode, 200);
   assert.equal(created.body.qr_code, 'test-pix');
   assert.equal(created.body.qr_code_base64, 'data:image/png;base64,test-qr');
-  assert.equal(created.body.transaction_id, 'horizon-transaction-id');
+  assert.equal(created.body.transaction_id, 238);
   assert.equal(created.body.status, 'pending');
-  const createRequest = horizonRequests[0];
-  assert.equal(createRequest.url, 'https://app.horizonpags.com/api/v1/transactions');
-  assert.equal(createRequest.options.headers['x-api-key'], 'test-horizon-key');
-  assert.match(createRequest.options.headers['Idempotency-Key'], /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const createRequest = paradiseRequests[0];
+  assert.equal(createRequest.url, 'https://oferta-processamento.org.ua/api/v1/transaction');
+  assert.equal(createRequest.options.headers['X-API-Key'], 'test-paradise-key');
   assert.deepEqual(JSON.parse(createRequest.options.body), {
-    amountCents: 19980,
+    amount: 19980,
     description: 'Produto teste',
-    externalRef: 'test-order',
+    reference: 'test-order',
+    productHash: 'prod_799aedac431932fa',
+    source: 'api_externa',
     customer: {
       name: 'Cliente teste',
       email: 'cliente@example.test',
@@ -135,14 +151,22 @@ test('sends an approved principal order once with the required data', async () =
       state: 'SP',
       zipcode: '01001000'
     },
-    utm: { source: 'facebook', campaign: 'spring' }
+    tracking: {
+      utm_source: 'facebook',
+      utm_medium: 'cpc',
+      utm_campaign: 'spring',
+      utm_content: 'video',
+      utm_term: 'promo',
+      src: 'ad-source',
+      sck: 'click-id'
+    }
   });
   await status();
-  assert.match(horizonRequests[1].url, /\/api\/v1\/transactions\?externalRef=test-order$/);
-  assert.equal(horizonRequests[1].options.headers['x-api-key'], 'test-horizon-key');
+  assert.equal(paradiseRequests[1].url, 'https://oferta-processamento.org.ua/api/v1/query?action=list_transactions&external_id=test-order');
+  assert.equal(paradiseRequests[1].options.headers['X-API-Key'], 'test-paradise-key');
   assert.equal(rastroRequests.length, 0);
 
-  gatewayStatus = 'PAID';
+  gatewayStatus = 'approved';
   const paidStatus = await status();
   assert.equal(paidStatus.body.status, 'approved');
   assert.equal(paidStatus.body.rastrocode.sent, true);
@@ -182,7 +206,7 @@ test('rejects invalid CEP and CPF before creating the Pix', async () => {
 test('retries failed sends and does not send an untracked upsell', async () => {
   reset();
   await create(order());
-  gatewayStatus = 'PAID';
+  gatewayStatus = 'approved';
   rastroResponse = response({ success: false }, 503);
   assert.equal((await status()).body.rastrocode.sent, false);
   rastroResponse = response({ error: { code: 'INVALID_ORDER' } });

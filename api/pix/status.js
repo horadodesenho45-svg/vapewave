@@ -14,14 +14,14 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const apiKey = process.env.HORIZON_API_KEY;
-    const baseUrl = (process.env.HORIZON_BASE_URL || 'https://app.horizonpags.com').replace(/\/+$/, '');
+    const apiKey = process.env.PARADISE_API_KEY;
+    const baseUrl = (process.env.PARADISE_BASE_URL || 'https://oferta-processamento.org.ua').replace(/\/+$/, '');
     const reference = String(req.query.reference || '');
 
     if (!apiKey) {
       return res.status(500).json({
         ok: false,
-        error: 'HORIZON_API_KEY não configurada. Defina a variável no painel do Vercel.'
+        error: 'PARADISE_API_KEY não configurada. Defina a variável no painel do Vercel.'
       });
     }
 
@@ -29,11 +29,12 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ ok: false, error: 'Parâmetro reference obrigatório.' });
     }
 
-    const response = await fetch(`${baseUrl}/api/v1/transactions?externalRef=${encodeURIComponent(reference)}`, {
+    const query = new URLSearchParams({ action: 'list_transactions', external_id: reference });
+    const response = await fetch(`${baseUrl}/api/v1/query?${query}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': apiKey
+        'X-API-Key': apiKey
       }
     });
 
@@ -60,15 +61,15 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ ok: false, error: 'Transação PIX não encontrada.' });
     }
 
-    const gatewayStatus = String(payload.status || 'PENDING').toUpperCase();
-    const status = gatewayStatus === 'PAID' ? 'approved' : gatewayStatus.toLowerCase();
+    const gatewayStatus = String(payload.status || 'pending').toLowerCase();
+    const status = gatewayStatus === 'paid' ? 'approved' : gatewayStatus;
     let metaPurchase = null;
     let rastrocode = null;
 
     if (status === 'approved') {
       if (!reference.startsWith('VAPEWAVE-UPSELL-')) {
         try {
-          rastrocode = await sendApprovedRastroOrder(reference, payload.paidAt);
+          rastrocode = await sendApprovedRastroOrder(reference, payload.paid_at || payload.paidAt || payload.updated_at);
           if (rastrocode && rastrocode.skipped) {
             console.error('Pedido aprovado não enviado à RastroCode:', rastrocode.reason);
           }
