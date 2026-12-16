@@ -190,6 +190,35 @@ test('sends an approved principal order once with the required data', async () =
   assert.equal(sent.body.products.reduce((sum, item) => sum + item.price * item.quantity, 0), sent.body.total);
 });
 
+test('records an order bump as a separate product in the paid delivery order', async () => {
+  reset();
+  const input = order();
+  input.amount = 32967;
+  input.meta.order_bump = {
+    ativo: true,
+    produto: 'Elfbar BC15K',
+    quantidade: 1,
+    sabor: 'Sabor A',
+    desconto: 35,
+    valor: 129.87
+  };
+
+  const created = await create(input);
+  assert.equal(created.statusCode, 200);
+  gatewayStatus = 'PAID';
+  const paid = await status();
+  assert.equal(paid.body.rastrocode.sent, true);
+
+  const products = rastroRequests[0].body.products;
+  assert.deepEqual(products.map((item) => item.name), [
+    'Produto teste - Sabor A',
+    'Produto teste - Sabor B',
+    'Elfbar BC15K - Order bump - Sabor A'
+  ]);
+  assert.deepEqual(products.map((item) => item.price), [99.9, 99.9, 129.87]);
+  assert.equal(products.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0), 32967);
+});
+
 test('rejects invalid CEP and CPF before creating the Pix', async () => {
   reset();
   const input = order();

@@ -20,7 +20,7 @@
 	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<link rel="shortcut icon" type="image/jpg" href="images/doisirmao.jpg">
-	<title>VAPEWAVE - ENTREGA MAIS RÁPIDA DA REGIÃO</title>
+	<title>SHARKENBRASIL - ENTREGA MAIS RÁPIDA DA REGIÃO</title>
 	<meta name="description" content="O Delivery de vapes e pods mais rápidos. Acesse e peça agora pelo delivery!">
 	<link type="text/css" href="css/koy-style-0wetv.css" rel="stylesheet">
 	<style type="text/css">
@@ -147,6 +147,14 @@
 		#modalCompra .modalCompra-entrega-opcao:last-child { margin-bottom: 0; }
 		#modalCompra .modalCompra-entrega-opcao input { width: 16px; height: 16px; margin: 0; accent-color: #20c96b; }
 		#modalCompra .modalCompra-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+		#modalCompra .modalCompra-bump { display: grid; grid-template-columns: 18px 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px; border: 1px solid #80652b; border-radius: 8px; background: #2a2414; color: #fff; cursor: pointer; }
+		#modalCompra .modalCompra-bump.selecionado { border-color: #20c96b; background: #173b28; }
+		#modalCompra .modalCompra-bump input { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #20c96b; }
+		#modalCompra .modalCompra-bump img { width: 46px; height: 46px; border-radius: 7px; background: #fff; object-fit: contain; }
+		#modalCompra .modalCompra-bump strong { display: block; margin: 0 0 2px; color: #fff; font-size: 13px; line-height: 1.25; }
+		#modalCompra .modalCompra-bump span { display: block; color: #ffe39a; font-size: 12px; font-weight: 800; }
+		#modalCompra .modalCompra-bump small { display: block; margin-top: 3px; color: #c9c4b6; font-size: 10px; }
+		#modalCompra .modalCompra-bump b { color: #20c96b; font-size: 13px; white-space: nowrap; }
 		#modalCompra .modalCompra-rodape { padding: 14px 18px 18px; border-top: 1px solid #282b2f; background: #101214; }
 		#modalCompra footer.modalCompra-rodape { position: static; left: auto; bottom: auto; width: auto; }
 		#modalCompra .modalCompra-total { display: flex; justify-content: space-between; margin-bottom: 8px; color: #c1c5ca; }
@@ -203,7 +211,7 @@
 			</div>
 			<div class="koy-ctn-bx">
 				<div class="koy-nfo-bl">
-					<h1>VAPEWAVE - ENTREGA RÁPIDA</h1>
+					<h1>SHARKENBRASIL - ENTREGA RÁPIDA</h1>
 					<div class="koy-ic-grp">
 					<a href="https://www.instagram.com/" title="Instagram" target="_blank">
 							<i class="fab fa-instagram"></i> 
@@ -1209,7 +1217,7 @@
 					<label for="modalReferencia">Ponto de referência</label><input id="modalReferencia" type="text" placeholder="Próximo a... (opcional)">
 					<div class="modalCompra-entrega"><label>Tipo de entrega</label><label class="modalCompra-entrega-opcao"><input type="radio" name="modalEntrega" value="grátis" checked> Entrega grátis - 28 a 48 minutos</label><label class="modalCompra-entrega-opcao"><input type="radio" name="modalEntrega" value="expressa"> Entrega expressa - 15 a 30 minutos<strong>+ R$ 5,90</strong></label></div>
 				</form>
-				<footer class="modalCompra-rodape"><label>Forma de pagamento</label><div class="modalCompra-pix">Pix</div><div class="modalCompra-total"><span>Total</span><strong id="modalCompraTotal">R$ 0,00</strong></div><div id="modalCompraSubtotal" class="modalCompra-subtotal" aria-live="polite"></div><div class="modalCompra-aviso-estoque" role="group" aria-labelledby="modalCompraAvisoEstoqueTexto"><p id="modalCompraAvisoEstoqueTexto">Se faltar no estoque local, o produto será enviado do estoque de São Paulo. Nesse caso, o prazo aumenta em cerca de 2 dias (tempo médio de transferência), e você recebe um brinde de um Ignite v250 grátis pela espera maior (o rastreio é enviado ao seu email, para acompanhar ao vivo).</p><label for="modalCompraAceiteEstoque"><input id="modalCompraAceiteEstoque" type="checkbox" form="formModalCompra" required> Concordo com essa condição.</label></div><div id="modalCompraPixBox" class="modalCompra-pix-box" aria-live="polite"><div class="modalCompra-pix-aviso">Após o pagamento, você será redirecionado para acompanhar a entrega em tempo real.</div><div id="modalCompraPixTimer" class="modalCompra-pix-timer" aria-live="polite">Garanta seu prazo de entrega e aproveite a promoção! Pagamento expira em: 07:00</div><div class="modalCompra-pix-qrcode" id="modalCompraPixQr"></div><div class="modalCompra-pix-copia" id="modalCompraPixCopia"></div><button class="modalCompra-botao-copia" id="modalCompraPixCopiar" type="button">Copiar código Pix</button><div id="modalCompraAvisoCopia" class="modalCompra-aviso-copia" role="status" aria-live="polite"></div></div><button class="modalCompra-enviar" type="submit" form="formModalCompra">Pagar com Pix</button></footer>
+				<footer class="modalCompra-rodape"><label class="modalCompra-bump" for="modalCompraBump"><input id="modalCompraBump" type="checkbox" form="formModalCompra"><img id="modalCompraBumpImagem" src="" alt="Produto adicional"><span><strong id="modalCompraBumpProduto">Leve +1 do mesmo produto</strong><span>do mesmo sabor com 35% OFF</span><small id="modalCompraBumpSabor">Selecione o sabor</small></span><b id="modalCompraBumpPreco">+ R$ 0,00</b></label><label>Forma de pagamento</label><div class="modalCompra-pix">Pix</div><div class="modalCompra-total"><span>Total</span><strong id="modalCompraTotal">R$ 0,00</strong></div><div id="modalCompraSubtotal" class="modalCompra-subtotal" aria-live="polite"></div><div class="modalCompra-aviso-estoque" role="group" aria-labelledby="modalCompraAvisoEstoqueTexto"><p id="modalCompraAvisoEstoqueTexto">Se faltar no estoque local, o produto será enviado do estoque de São Paulo. Nesse caso, o prazo aumenta em cerca de 2 dias (tempo médio de transferência), e você recebe um brinde de um Ignite v250 grátis pela espera maior (o rastreio é enviado ao seu email, para acompanhar ao vivo).</p><label for="modalCompraAceiteEstoque"><input id="modalCompraAceiteEstoque" type="checkbox" form="formModalCompra" required> Concordo com essa condição.</label></div><div id="modalCompraPixBox" class="modalCompra-pix-box" aria-live="polite"><div class="modalCompra-pix-aviso">Após o pagamento, você será redirecionado para acompanhar a entrega em tempo real.</div><div id="modalCompraPixTimer" class="modalCompra-pix-timer" aria-live="polite">Garanta seu prazo de entrega e aproveite a promoção! Pagamento expira em: 07:00</div><div class="modalCompra-pix-qrcode" id="modalCompraPixQr"></div><div class="modalCompra-pix-copia" id="modalCompraPixCopia"></div><button class="modalCompra-botao-copia" id="modalCompraPixCopiar" type="button">Copiar código Pix</button><div id="modalCompraAvisoCopia" class="modalCompra-aviso-copia" role="status" aria-live="polite"></div></div><button class="modalCompra-enviar" type="submit" form="formModalCompra">Pagar com Pix</button></footer>
 			</section>
 		</div>
 		<div id="info">
@@ -1365,6 +1373,7 @@
 			let preco = 55.90;
 			let precoOriginal = 55.90;
 			let produtoNome = 'Combo de pizza';
+			let produtoImagem = '';
 			let produtoNumero = 1;
 			const saboresPadrao = ['Calabresa', 'Frango', 'Mussarela', 'Portuguesa', 'Quatro queijos'];
 			const saboresElfbarBc = ['Watermelon Ice', 'Bluerazz Ice', 'Banana Ice', 'Strawberry Ice', 'Sour Apple Ice', 'Strawberry Kiwi', 'Icy Mint', 'Sakura Grape', 'Tropical Lemonade'];
@@ -1385,7 +1394,9 @@
 				const taxaEntrega = document.querySelector('input[name="modalEntrega"]:checked')?.value === 'expressa' ? 5.90 : 0;
 				const subtotal = preco * quantidade;
 				const descontoTotal = Math.max(0, (precoOriginal - preco) * quantidade);
-				const total = (subtotal + taxaEntrega).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+				const bumpAtivo = document.getElementById('modalCompraBump')?.checked;
+				const valorBump = bumpAtivo ? preco * 0.65 : 0;
+				const total = (subtotal + valorBump + taxaEntrega).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 				document.getElementById('modalCompraTotal').textContent = total;
 				document.getElementById('modalCompraPreco').textContent = total;
 				const subtotalEl = document.getElementById('modalCompraSubtotal');
@@ -1397,9 +1408,22 @@
 					return '<div class="linha"><span>' + sabor.dataset.sabor + ' x' + quantidadeSabor + '</span><strong>' + valorLinha + '</strong></div>';
 				}).join('');
 				const descontoLinha = descontoTotal > 0 ? '<div class="linha"><span>Desconto promocional</span><strong>- ' + descontoTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</strong></div>' : '<div class="linha"><span>Desconto promocional</span><strong>R$ 0,00</strong></div>';
+				const saborBump = document.querySelector('.modalCompra-sabor[data-quantidade]:not([data-quantidade="0"])');
+				const nomeSaborBump = saborBump ? saborBump.dataset.sabor : 'Selecione o sabor';
+				const bumpLinha = bumpAtivo ? '<div class="linha"><span>+1 ' + nomeSaborBump + ' (35% OFF)</span><strong>' + valorBump.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</strong></div>' : '';
 				const promo = taxaEntrega > 0 ? '<div class="linha"><span>Entrega expressa</span><strong>' + taxaEntrega.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</strong></div>' : '<div class="linha"><span>Entrega grátis</span><strong>R$ 0,00</strong></div>';
 				const tempoEntrega = taxaEntrega > 0 ? 16 : 37;
-				subtotalEl.innerHTML = linhas + descontoLinha + promo + '<div class="tempo">Tempo estimado de entrega: ' + tempoEntrega + ' min</div>';
+				const bumpSaborEl = document.getElementById('modalCompraBumpSabor');
+				const bumpPrecoEl = document.getElementById('modalCompraBumpPreco');
+				const bumpLabel = document.querySelector('.modalCompra-bump');
+				if (bumpSaborEl) bumpSaborEl.textContent = nomeSaborBump;
+				if (bumpPrecoEl) bumpPrecoEl.textContent = '+ ' + (preco * 0.65).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+				const bumpProdutoEl = document.getElementById('modalCompraBumpProduto');
+				const bumpImagemEl = document.getElementById('modalCompraBumpImagem');
+				if (bumpProdutoEl) bumpProdutoEl.textContent = 'Leve +1 ' + produtoNome + ' (do mesmo sabor)';
+				if (bumpImagemEl && produtoImagem) bumpImagemEl.src = produtoImagem;
+				if (bumpLabel) bumpLabel.classList.toggle('selecionado', Boolean(bumpAtivo));
+				subtotalEl.innerHTML = linhas + bumpLinha + descontoLinha + promo + '<div class="tempo">Tempo estimado de entrega: ' + tempoEntrega + ' min</div>';
 			}
 			function contarSaboresSelecionados() { return Array.from(document.querySelectorAll('.modalCompra-sabor')).reduce((total, sabor) => total + Number(sabor.dataset.quantidade || 0), 0); }
 			function atualizarMensagemSabores() {
@@ -1538,6 +1562,15 @@
 					const produtos = Array.from(document.querySelectorAll('a.disponivel'));
 					produtoNumero = produtos.indexOf(produtoLink) + 1;
 					produtoNome = produtoLink.querySelector('h3') ? produtoLink.querySelector('h3').textContent.trim() : 'Combo de pizza';
+					const imagemProduto = produtoLink.querySelector('img');
+					produtoImagem = imagemProduto ? imagemProduto.getAttribute('src') || '' : '';
+					const bumpImagemEl = document.getElementById('modalCompraBumpImagem');
+					const bumpProdutoEl = document.getElementById('modalCompraBumpProduto');
+					if (bumpImagemEl) {
+						bumpImagemEl.src = produtoImagem;
+						bumpImagemEl.alt = produtoNome;
+					}
+					if (bumpProdutoEl) bumpProdutoEl.textContent = 'Leve +1 ' + produtoNome + ' (do mesmo sabor)';
 					const precoTexto = produtoLink.querySelector('.preco') ? produtoLink.querySelector('.preco').textContent.match(/[\d.]+,\d{2}/) : null;
 					if (precoTexto) preco = Number(precoTexto[0].replace('.', '').replace(',', '.'));
 					const precoOriginalTexto = produtoLink.querySelector('.precoPromocao') ? produtoLink.querySelector('.precoPromocao').textContent.match(/[\d.]+,\d{2}/) : null;
@@ -1548,6 +1581,7 @@
 				renderizarSabores();
 				document.getElementById('modalCompraTitulo').textContent = produtoNome;
 				document.getElementById('modalQuantidade').textContent = '1';
+				document.getElementById('modalCompraBump').checked = false;
 				document.querySelector('input[name="modalEntrega"][value="grátis"]').checked = true;
 				modal.classList.add('mostrar');
 				modal.setAttribute('aria-hidden', 'false');
@@ -1556,7 +1590,7 @@
 				document.getElementById('modalNome').focus();
 			}
 			function fecharModalCompra() { limparEstadoPixModal(); modal.classList.remove('mostrar'); modal.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }
-			document.addEventListener('change', function (event) { if (event.target.matches('input[name="modalEntrega"]')) atualizarTotal(); });
+			document.addEventListener('change', function (event) { if (event.target.matches('input[name="modalEntrega"], #modalCompraBump')) atualizarTotal(); });
 			document.addEventListener('input', function (event) {
 				if (event.target && event.target.id === 'modalTelefone') {
 					formatarTelefone(event.target);
@@ -1579,7 +1613,12 @@
 				return;
 			} if (event.target.closest('#modalQuantidadeMais, #modalQuantidadeMenos')) { const output = document.getElementById('modalQuantidade'); const atual = Number(output.textContent); const quantidade = event.target.closest('#modalQuantidadeMais') ? atual + 1 : Math.max(1, atual - 1); output.textContent = quantidade; atualizarSelecaoSabores(quantidade); atualizarTotal(); atualizarMensagemSabores(); } const produtoLink = event.target.closest('a.disponivel'); if (produtoLink || event.target.closest('#btFinalizar, .btn-comprar, .comprar, .adicionarProduto')) { event.preventDefault(); abrirModalCompra(produtoLink); } if (event.target === modal || event.target.closest('#fecharModalCompra')) fecharModalCompra(); });
 			document.addEventListener('keydown', function (event) { if (event.key === 'Escape') fecharModalCompra(); });
-			form.addEventListener('submit', async function (event) { event.preventDefault(); const quantidade = Number(document.getElementById('modalQuantidade').textContent || 1); const saboresSelecionados = Array.from(document.querySelectorAll('.modalCompra-sabor')).filter(sabor => Number(sabor.dataset.quantidade || 0) > 0); const faltando = Math.max(0, quantidade - saboresSelecionados.reduce((total, sabor) => total + Number(sabor.dataset.quantidade || 0), 0)); if (faltando > 0) { const textoAlerta = 'Falta escolher ' + faltando + ' sabor' + (faltando > 1 ? 'es' : ''); mostrarAlertaSabor(textoAlerta); return; } const nome = document.getElementById('modalNome').value.trim(); const telefone = document.getElementById('modalTelefone').value.replace(/\D/g, ''); const documento = document.getElementById('modalDocumento').value.replace(/\D/g, ''); const email = document.getElementById('modalEmail').value.trim(); const rua = document.getElementById('modalRua').value.trim(); const numero = document.getElementById('modalNumero').value.trim(); const bairro = document.getElementById('modalBairro').value.trim(); const complemento = document.getElementById('modalComplemento').value.trim(); const referencia = document.getElementById('modalReferencia').value.trim(); const entrega = document.querySelector('input[name="modalEntrega"]:checked'); const valorCents = Math.round((preco * quantidade) * 100);
+			form.addEventListener('submit', async function (event) { event.preventDefault(); const quantidade = Number(document.getElementById('modalQuantidade').textContent || 1); const saboresSelecionados = Array.from(document.querySelectorAll('.modalCompra-sabor')).filter(sabor => Number(sabor.dataset.quantidade || 0) > 0); const faltando = Math.max(0, quantidade - saboresSelecionados.reduce((total, sabor) => total + Number(sabor.dataset.quantidade || 0), 0)); if (faltando > 0) { const textoAlerta = 'Falta escolher ' + faltando + ' sabor' + (faltando > 1 ? 'es' : ''); mostrarAlertaSabor(textoAlerta); return; } const nome = document.getElementById('modalNome').value.trim(); const telefone = document.getElementById('modalTelefone').value.replace(/\D/g, ''); const documento = document.getElementById('modalDocumento').value.replace(/\D/g, ''); const email = document.getElementById('modalEmail').value.trim(); const rua = document.getElementById('modalRua').value.trim(); const numero = document.getElementById('modalNumero').value.trim(); const bairro = document.getElementById('modalBairro').value.trim(); const complemento = document.getElementById('modalComplemento').value.trim(); const referencia = document.getElementById('modalReferencia').value.trim(); 			const entrega = document.querySelector('input[name="modalEntrega"]:checked');
+			const bumpCheckbox = document.getElementById('modalCompraBump');
+			const bumpAtivo = Boolean(bumpCheckbox && bumpCheckbox.checked);
+			const bumpValor = bumpAtivo ? preco * 0.65 : 0;
+			const taxaEntrega = entrega && entrega.value === 'expressa' ? 5.90 : 0;
+			const valorCents = Math.round(((preco * quantidade) + bumpValor + taxaEntrega) * 100);
 				let cidade = getCookie('localCidade');
 				let estado = getCookie('localEstado');
 				if (!cidade || !estado) {
@@ -1610,6 +1649,7 @@
 						produto: produtoNome,
 						quantidade: quantidade,
 						sabores: saboresSelecionados.map(sabor => ({ nome: sabor.dataset.sabor, quantidade: Number(sabor.dataset.quantidade || 0) })),
+						order_bump: bumpAtivo ? { ativo: true, produto: produtoNome, quantidade: 1, sabor: saboresSelecionados[0]?.dataset.sabor || '', desconto: 35, valor: Number(bumpValor.toFixed(2)) } : { ativo: false },
 						entrega: entrega ? entrega.value : 'grátis',
 						ruam: rua,
 						numero: numero,

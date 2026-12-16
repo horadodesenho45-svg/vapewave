@@ -87,7 +87,7 @@ function getClientIp(request) {
   return request.socket && request.socket.remoteAddress ? request.socket.remoteAddress : '';
 }
 
-function buildRastroOrder({ reference, amount, description, customer, address, quantity, flavors }) {
+function buildRastroOrder({ reference, amount, description, customer, address, quantity, flavors, orderBump }) {
   const phone = String(customer.phone || '').replace(/\D/g, '');
   const document = String(customer.document || '').replace(/\D/g, '');
   const zipcode = String(address && address.zipcode || '').replace(/\D/g, '');
@@ -97,26 +97,55 @@ function buildRastroOrder({ reference, amount, description, customer, address, q
   const neighborhood = String(address && address.neighborhood || '').trim();
   const city = String(address && address.city || '').trim();
   const units = Number(quantity);
+  const bumpActive = Boolean(orderBump && orderBump.ativo);
+  const bumpAmount = bumpActive ? Math.round(Number(orderBump.valor) * 100) : 0;
+  const baseAmount = amount - bumpAmount;
   const states = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 
   if (!phone || ![11, 14].includes(document.length) || !/^\d{8}$/.test(zipcode) ||
       !street || !number || !neighborhood || !city || city === 'Local Desconhecido' || !states.includes(state) ||
-      !Number.isInteger(amount) || !Number.isInteger(units) || units < 1 || amount % units !== 0) {
+      !Number.isInteger(amount) || !Number.isInteger(units) || units < 1 ||
+      (bumpActive && (!Number.isInteger(bumpAmount) || bumpAmount < 1 || bumpAmount >= amount ||
+        !String(orderBump.produto || '').trim() || Number(orderBump.quantidade) !== 1))) {
     const error = new Error('Confira o CPF, telefone, CEP, endereço e quantidade antes de gerar o Pix.');
     error.code = 'INVALID_RASTRO_ORDER';
     throw error;
   }
 
-  const products = Array.isArray(flavors) && flavors.length
+  const flavorItems = Array.isArray(flavors) && flavors.length
     ? flavors.map((flavor) => ({
       name: `${description} - ${String(flavor && flavor.nome || '').trim()}`,
-      quantity: Number(flavor && flavor.quantidade),
-      price: amount / units / 100
+      quantity: Number(flavor && flavor.quantidade)
     }))
-    : [{ name: description, quantity: units, price: amount / units / 100 }];
-  if (products.some((product) => !Number.isInteger(product.quantity) || product.quantity < 1 || product.name.endsWith(' - ')) ||
-      products.reduce((sum, product) => sum + product.quantity, 0) !== units) {
+    : [{ name: description, quantity: units }];
+  if (flavorItems.some((product) => !Number.isInteger(product.quantity) || product.quantity < 1 || product.name.endsWith(' - ')) ||
+      flavorItems.reduce((sum, product) => sum + product.quantity, 0) !== units) {
     const error = new Error('Confira os sabores e a quantidade antes de gerar o Pix.');
+    error.code = 'INVALID_RASTRO_ORDER';
+    throw error;
+  }
+
+  const baseUnitCents = Math.floor(baseAmount / units);
+  let remainderCents = baseAmount % units;
+  const products = [];
+  flavorItems.forEach((item) => {
+    const higherPricedUnits = Math.min(item.quantity, remainderCents);
+    const lowerPricedUnits = item.quantity - higherPricedUnits;
+    if (lowerPricedUnits > 0) products.push({ ...item, quantity: lowerPricedUnits, price: baseUnitCents / 100 });
+    if (higherPricedUnits > 0) products.push({ ...item, quantity: higherPricedUnits, price: (baseUnitCents + 1) / 100 });
+    remainderCents -= higherPricedUnits;
+  });
+  if (bumpActive) {
+    const bumpFlavor = String(orderBump.sabor || '').trim();
+    products.push({
+      name: `${String(orderBump.produto).trim()} - Order bump${bumpFlavor ? ` - ${bumpFlavor}` : ''}`,
+      quantity: 1,
+      price: bumpAmount / 100
+    });
+  }
+  const productsTotalCents = products.reduce((sum, product) => sum + Math.round(product.price * 100) * product.quantity, 0);
+  if (productsTotalCents !== amount) {
+    const error = new Error('Os valores dos produtos não correspondem ao total do Pix.');
     error.code = 'INVALID_RASTRO_ORDER';
     throw error;
   }
@@ -130,13 +159,13 @@ function buildRastroOrder({ reference, amount, description, customer, address, q
   };
 }
 
-async function savePurchaseOrder({ reference, amount, description, customer, tracking, eventSourceUrl, address, quantity, flavors, request }) {
+async function savePurchaseOrder({ reference, amount, description, customer, tracking, eventSourceUrl, address, quantity, flavors, orderBump, request }) {
   if (!getRedisConfig()) {
     return { sent: false, skipped: true, reason: 'Variáveis REST da Upstash não configuradas.' };
   }
   const key = getOrderKey(reference);
   const rastroOrder = address || process.env.RASTROCODE_API_KEY
-    ? buildRastroOrder({ reference, amount, description, customer, address, quantity, flavors })
+    ? buildRastroOrder({ reference, amount, description, customer, address, quantity, flavors, orderBump })
     : null;
   const record = {
     reference,

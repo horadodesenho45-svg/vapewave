@@ -106,6 +106,7 @@ module.exports = async function handler(req, res) {
           address: body.delivery_address,
           quantity: body.meta && body.meta.quantidade,
           flavors: body.meta && body.meta.sabores,
+          orderBump: body.meta && body.meta.order_bump,
           request: req
         });
       } catch (error) {
