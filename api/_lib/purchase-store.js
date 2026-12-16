@@ -4,8 +4,12 @@ const { sendMetaPurchase } = require('./meta-purchase');
 const RECORD_TTL_SECONDS = 60 * 60 * 24 * 90;
 
 function getRedisConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_KV_REST_API_URL ||
+    process.env.UPSTASH_REDIS_REST_URL ||
+    process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_KV_REST_API_TOKEN ||
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.KV_REST_API_TOKEN;
 
   if (!url || !token) {
     return null;
@@ -128,7 +132,7 @@ function buildRastroOrder({ reference, amount, description, customer, address, q
 
 async function savePurchaseOrder({ reference, amount, description, customer, tracking, eventSourceUrl, address, quantity, flavors, request }) {
   if (!getRedisConfig()) {
-    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
+    return { sent: false, skipped: true, reason: 'Variáveis REST da Upstash não configuradas.' };
   }
   const key = getOrderKey(reference);
   const rastroOrder = address || process.env.RASTROCODE_API_KEY
@@ -174,7 +178,7 @@ async function sendApprovedRastroOrder(reference, paidAt) {
     return { sent: false, skipped: true, reason: 'RASTROCODE_API_KEY não configurada.' };
   }
   if (!getRedisConfig()) {
-    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
+    return { sent: false, skipped: true, reason: 'Variáveis REST da Upstash não configuradas.' };
   }
 
   const key = getOrderKey(reference);
@@ -244,7 +248,7 @@ async function removePendingPurchaseOrder(reference) {
 
 async function sendApprovedPurchase(reference) {
   if (!getRedisConfig()) {
-    return { sent: false, skipped: true, reason: 'UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN não configuradas.' };
+    return { sent: false, skipped: true, reason: 'Variáveis REST da Upstash não configuradas.' };
   }
   const key = getOrderKey(reference);
   const serializedRecord = await redisCommand(['GET', `${key}:order`]);

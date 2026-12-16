@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 
 process.env.HORIZON_API_KEY = 'test-horizon-key';
 process.env.RASTROCODE_API_KEY = 'test-rastrocode-key';
-process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
-process.env.UPSTASH_REDIS_REST_TOKEN = 'test-redis-token';
+process.env.KV_REST_API_URL = 'https://redis.example';
+process.env.KV_REST_API_TOKEN = 'test-redis-token';
 delete process.env.META_ACCESS_TOKEN;
 delete process.env.META_PIXEL_ID;
 
@@ -238,6 +238,8 @@ test('creates Pix with only the Horizon API key configured', async () => {
   reset();
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
   delete process.env.RASTROCODE_API_KEY;
   delete process.env.META_ACCESS_TOKEN;
   delete process.env.META_PIXEL_ID;
